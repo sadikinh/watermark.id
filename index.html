@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Watermark KTP</title>
+  <title>WATERMARK KTP</title>
   <style>
     :root{--bg:#000000;--card:#0c0c0c;--inner:#050505;--line:#262626;--txt:#f5f5f5;--mut:#a3a3a3;--acc:#2e7d32}
     *{box-sizing:border-box}
@@ -16,13 +16,18 @@
     input,select,button{width:100%;margin-top:5px;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--inner);color:var(--txt);font-size:14px}
     input[type=color]{padding:3px;height:40px}
     input[type=range]{padding:0;background:none;border:none;accent-color:var(--acc)}
+    .chk{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--inner);font-size:13px;color:var(--txt);cursor:pointer}
+    .chk input{width:auto;margin:0;accent-color:var(--acc)}
+    .mask-box{margin-top:8px;padding:10px;border-radius:9px;border:1px dashed var(--line);background:#000000}
+    .mask-box.hidden{display:none}
+    .r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .r3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
     button{background:var(--acc);border:none;font-weight:600;cursor:pointer}
     button:disabled{opacity:.45;cursor:not-allowed}
     button.sec{background:#000000;border:1px solid var(--line)}
     .status{margin-top:8px;font-size:12px;color:var(--mut)}
-    canvas{width:100%;margin-top:12px;border-radius:10px;border:1px dashed var(--line);background:#000000;display:block}
-    @media(max-width:480px){.r3{grid-template-columns:1fr}}
+    canvas{width:100%;margin-top:12px;border-radius:10px;border:1px dashed var(--line);background:#000000;display:block;touch-action:none}
+    @media(max-width:480px){.r2,.r3{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -67,6 +72,37 @@
     <label for="opacity">Transparansi: <span id="opVal">24%</span></label>
     <input type="range" id="opacity" min="0.1" max="0.6" step="0.02" value="0.24">
 
+    <label class="chk" for="maskNik">
+      <input type="checkbox" id="maskNik">
+      <span>Tutup 5 angka NIK (geser kotak di kanvas atau atur posisi)</span>
+    </label>
+
+    <div class="mask-box hidden" id="maskBox">
+      <div class="r2">
+        <div>
+          <label for="maskX">Posisi X: <span id="maskXVal">38%</span></label>
+          <input type="range" id="maskX" min="0" max="85" step="1" value="38">
+        </div>
+        <div>
+          <label for="maskY">Posisi Y: <span id="maskYVal">24%</span></label>
+          <input type="range" id="maskY" min="0" max="90" step="1" value="24">
+        </div>
+      </div>
+      <div class="r2">
+        <div>
+          <label for="maskW">Lebar blok: <span id="maskWVal">16%</span></label>
+          <input type="range" id="maskW" min="8" max="35" step="1" value="16">
+        </div>
+        <div>
+          <label for="maskStyle">Mode tutup</label>
+          <select id="maskStyle">
+            <option value="solid">Blok hitam</option>
+            <option value="blur">Blur / pixel</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
     <button id="save" disabled>Simpan Hasil</button>
     <button id="reset" type="button" class="sec">Reset</button>
     <div class="status" id="status">Pilih foto KTP untuk memulai.</div>
@@ -80,7 +116,8 @@
       const state = {
         purpose: '', recipient: '', dateText: formatTodayId(),
         opacity: 0.24, angleDeg: -28, color: '#ffffff',
-        fontSizeRatio: 28, format: 'image/png', quality: 0.92
+        fontSizeRatio: 28, format: 'image/png', quality: 0.92,
+        maskNik: false, maskX: 0.38, maskY: 0.24, maskW: 0.16, maskStyle: 'solid'
       };
 
       function formatTodayId() {
@@ -109,11 +146,39 @@
         state.purpose = ''; state.recipient = ''; state.dateText = formatTodayId();
         state.opacity = 0.24; state.angleDeg = -28; state.color = '#ffffff';
         state.fontSizeRatio = 28; state.format = 'image/png';
+        state.maskNik = false; state.maskX = 0.38; state.maskY = 0.24; state.maskW = 0.16; state.maskStyle = 'solid';
         if (canvasEl && ctx) ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
         sourceImage = null;
       }
       function buildText() {
         return [state.purpose.trim(), state.recipient.trim(), state.dateText].filter(Boolean).join(' - ') || 'SALINAN TERBATAS';
+      }
+      function drawNikMask(w, h) {
+        if (!state.maskNik) return;
+        const mw = Math.max(24, Math.round(w * state.maskW));
+        const mh = Math.max(18, Math.round(h * 0.055));
+        const mx = Math.round(w * state.maskX);
+        const my = Math.round(h * state.maskY);
+
+        ctx.save();
+        if (state.maskStyle === 'blur') {
+          const tmp = document.createElement('canvas');
+          const pxW = Math.max(5, Math.round(mw / 10));
+          const pxH = Math.max(2, Math.round(mh / 6));
+          tmp.width = pxW; tmp.height = pxH;
+          const tctx = tmp.getContext('2d');
+          tctx.imageSmoothingEnabled = false;
+          tctx.drawImage(canvasEl, mx, my, mw, mh, 0, 0, pxW, pxH);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(tmp, 0, 0, pxW, pxH, mx, my, mw, mh);
+        } else {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(mx, my, mw, mh);
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = Math.max(2, Math.round(w * 0.0025));
+        ctx.strokeRect(mx, my, mw, mh);
+        ctx.restore();
       }
       function render() {
         if (!sourceImage || !canvasEl || !ctx) return false;
@@ -121,6 +186,8 @@
         canvasEl.width = w; canvasEl.height = h;
         ctx.clearRect(0, 0, w, h);
         ctx.drawImage(sourceImage, 0, 0, w, h);
+
+        drawNikMask(w, h);
 
         const text = buildText();
         const fontSize = Math.max(16, Math.round(w / state.fontSizeRatio));
@@ -150,7 +217,7 @@
           canvasEl.toBlob(blob => {
             if (!blob) return reject(new Error('Ekspor Blob gagal'));
             const ext = state.format === 'image/jpeg' ? 'jpg' : 'png';
-            const filename = `ktp-stempel-${Date.now()}.${ext}`;
+            const filename = `WATERMARK KTP.${ext}`;
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url; a.download = filename;
@@ -160,8 +227,17 @@
           }, state.format, state.quality);
         });
       }
+      function getMaskRect() {
+        if (!canvasEl) return null;
+        return {
+          x: canvasEl.width * state.maskX,
+          y: canvasEl.height * state.maskY,
+          w: canvasEl.width * state.maskW,
+          h: canvasEl.height * 0.055
+        };
+      }
       function hasImage() { return Boolean(sourceImage); }
-      return { init, loadFile, setConfig, resetConfig, render, downloadResult, hasImage };
+      return { init, loadFile, setConfig, resetConfig, render, downloadResult, getMaskRect, hasImage };
     })();
 
     const $ = id => document.getElementById(id);
@@ -171,14 +247,27 @@
 
     const sync = () => {
       const op = +$('opacity').value;
+      const mx = +$('maskX').value;
+      const my = +$('maskY').value;
+      const mw = +$('maskW').value;
       $('opVal').textContent = Math.round(op * 100) + '%';
+      $('maskXVal').textContent = mx + '%';
+      $('maskYVal').textContent = my + '%';
+      $('maskWVal').textContent = mw + '%';
+      $('maskBox').classList.toggle('hidden', !$('maskNik').checked);
+
       WatermarkEngine.setConfig({
         purpose: $('purpose').value,
         recipient: $('recipient').value,
         format: $('format').value,
         angleDeg: +$('angle').value,
         color: $('color').value,
-        opacity: op
+        opacity: op,
+        maskNik: $('maskNik').checked,
+        maskX: mx / 100,
+        maskY: my / 100,
+        maskW: mw / 100,
+        maskStyle: $('maskStyle').value
       });
     };
 
@@ -197,7 +286,44 @@
       }
     };
 
-    ['purpose', 'recipient', 'format', 'angle', 'color', 'opacity'].forEach(id => $(id).oninput = sync);
+    ['purpose', 'recipient', 'format', 'angle', 'color', 'opacity', 'maskNik', 'maskX', 'maskY', 'maskW', 'maskStyle']
+      .forEach(id => $(id).oninput = $(id).onchange = sync);
+
+    // Drag blok sensor langsung di kanvas
+    let dragging = false;
+    const canvas = $('canvas');
+    const pointerPos = e => {
+      const rect = canvas.getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return {
+        x: ((pt.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((pt.clientY - rect.top) / rect.height) * canvas.height
+      };
+    };
+    const onDown = e => {
+      if (!$('maskNik').checked || !WatermarkEngine.hasImage()) return;
+      const rect = WatermarkEngine.getMaskRect();
+      const p = pointerPos(e);
+      if (rect && p.x >= rect.x - 20 && p.x <= rect.x + rect.w + 20 && p.y >= rect.y - 20 && p.y <= rect.y + rect.h + 20) {
+        dragging = true;
+        e.preventDefault();
+      }
+    };
+    const onMove = e => {
+      if (!dragging) return;
+      const p = pointerPos(e);
+      const mw = +$('maskW').value;
+      const xPct = Math.max(0, Math.min(100 - mw, Math.round(((p.x - (canvas.width * mw) / 200) / canvas.width) * 100)));
+      const yPct = Math.max(0, Math.min(94, Math.round(((p.y - (canvas.height * 0.0275)) / canvas.height) * 100)));
+      $('maskX').value = xPct;
+      $('maskY').value = yPct;
+      sync();
+      e.preventDefault();
+    };
+    const onUp = () => { dragging = false; };
+    canvas.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
 
     $('reset').onclick = () => {
       $('file').value = '';
@@ -207,8 +333,13 @@
       $('angle').value = '-28';
       $('color').value = '#ffffff';
       $('opacity').value = '0.24';
-      $('opVal').textContent = '24%';
+      $('maskNik').checked = false;
+      $('maskX').value = '38';
+      $('maskY').value = '24';
+      $('maskW').value = '16';
+      $('maskStyle').value = 'solid';
       WatermarkEngine.resetConfig();
+      sync();
       $('save').disabled = true;
       $('status').textContent = 'Direset. Pilih foto KTP untuk memulai.';
     };
