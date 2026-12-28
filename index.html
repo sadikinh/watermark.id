@@ -10,20 +10,19 @@
     body{margin:0;padding:14px;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt)}
     .card{max-width:560px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
     .head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
-    h1{margin:0;font-size:18px}
+    h1{margin:0;font-size:18px;letter-spacing:.4px}
     .badge{font-size:11px;color:var(--mut);background:var(--inner);border:1px solid var(--line);padding:4px 9px;border-radius:999px}
     label{display:block;font-size:12px;color:var(--mut);margin-top:10px}
     input,select,button{width:100%;margin-top:5px;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--inner);color:var(--txt);font-size:14px}
     input[type=color]{padding:3px;height:40px}
     input[type=range]{padding:0;background:none;border:none;accent-color:var(--acc)}
-    .r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .r3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-    .act{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:12px}
     button{background:var(--acc);border:none;font-weight:600;cursor:pointer}
     button:disabled{opacity:.45;cursor:not-allowed}
     button.sec{background:transparent;border:1px solid var(--line)}
+    .status{margin-top:8px;font-size:12px;color:var(--mut)}
     canvas{width:100%;margin-top:12px;border-radius:10px;border:1px dashed var(--line);background:var(--inner);display:block}
-    @media(max-width:480px){.r2,.r3,.act{grid-template-columns:1fr}}
+    @media(max-width:480px){.r3{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -36,70 +35,25 @@
     <label for="file">Foto KTP (lokal)</label>
     <input type="file" id="file" accept="image/*">
 
-    <div class="r2">
-      <div><label for="purpose">Keperluan</label><input id="purpose" placeholder="Verifikasi akun"></div>
-      <div><label for="recipient">Dikirim ke siapa</label><input id="recipient" placeholder="Nama instansi"></div>
-    </div>
+    <label for="purpose">Keperluan</label>
+    <input id="purpose" placeholder="Contoh: Buka Rekening">
+
+    <label for="recipient">Dikirim ke siapa</label>
+    <input id="recipient" placeholder="Contoh: Bank / Instansi">
 
     <div class="r3">
       <div>
         <label for="format">Format</label>
-        <select id="format"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select>
+        <select id="format">
+          <option value="image/png">PNG</option>
+          <option value="image/jpeg">JPEG</option>
+        </select>
       </div>
       <div>
         <label for="angle">Kemiringan</label>
-        <select id="angle"><option value="-28">-28 deg</option><option value="-35">-35 deg</option><option value="-20">-20 deg</option><option value="0">0 deg</option></select>
-      </div>
-      <div>
-        <label for="color">Warna</label>
-        <input type="color" id="color" value="#ffffff">
-      </div>
-    </div>
-
-    <label for="opacity">Transparansi: <span id="opVal">24%</span></label>
-    <input type="range" id="opacity" min="0.1" max="0.6" step="0.02" value="0.24">
-
-    <div class="act">
-      <button id="save" disabled>Simpan Hasil</button>
-      <button id="reset" type="button" class="sec">Reset</button>
-    </div>
-
-    <canvas id="canvas"></canvas>
-  </div>
-
-  <script src="./watermark-engine.js"></script>
-  <script>
-    const $ = id => document.getElementById(id);
-    const tgl = new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});
-    $('tgl').textContent = tgl;
-    WatermarkEngine.init('canvas');
-
-    const sync = () => {
-      const op = +$('opacity').value;
-      $('opVal').textContent = Math.round(op * 100) + '%';
-      WatermarkEngine.setConfig({
-        purpose: $('purpose').value,
-        recipient: $('recipient').value,
-        format: $('format').value,
-        angleDeg: +$('angle').value,
-        color: $('color').value,
-        opacity: op
-      });
-    };
-
-    $('file').onchange = async e => {
-      const f = e.target.files[0]; if (!f) return;
-      await WatermarkEngine.loadFile(f); sync(); $('save').disabled = false;
-    };
-    ['purpose','recipient','format','angle','color','opacity'].forEach(id => $(id).oninput = sync);
-    $('reset').onclick = () => {
-      $('purpose').value = $('recipient').value = '';
-      $('format').value = 'image/png'; $('angle').value = '-28';
-      $('color').value = '#ffffff'; $('opacity').value = '0.24';
-      WatermarkEngine.resetConfig(); sync();
-    };
-    $('save').onclick = () => WatermarkEngine.downloadResult();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-  </script>
-</body>
-</html>
+        <select id="angle">
+          <option value="-28">-28 deg</option>
+          <option value="-35">-35 deg</option>
+          <option value="-20">-20 deg</option>
+          <option value="0">0 deg</option>
+        </select>
