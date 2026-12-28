@@ -1,6 +1,6 @@
 # WATERMARK KTP
 
-Alat stempel / *watermark* foto KTP berbasis **1 file `index.html` mandiri** yang berjalan **100% lokal di browser** (HTML5 Canvas + `Blob`), tanpa *backend* server, tanpa Google Apps Script (GAS), dan tanpa integrasi Google Spreadsheet.
+Alat stempel / *watermark* foto KTP berbasis **1 file `index.html` mandiri** yang berjalan **100% lokal di browser** (HTML5 Canvas + `Blob`).
 
 ## Fitur Utama
 1. **Privasi 100% lokal:** Foto KTP di-decode dan diproses langsung di perangkat pengguna; tidak diunggah ke server mana pun.
