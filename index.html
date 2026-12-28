@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Watermark KTP</title>
   <style>
-    :root{--bg:#0d1a13;--card:#15291e;--inner:#09130d;--line:#284d38;--txt:#eef7f1;--mut:#a7c7b5;--acc:#2e7d32}
+    :root{--bg:#000000;--card:#0c0c0c;--inner:#050505;--line:#262626;--txt:#f5f5f5;--mut:#a3a3a3;--acc:#2e7d32}
     *{box-sizing:border-box}
     body{margin:0;padding:14px;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt)}
     .card{max-width:560px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -19,9 +19,9 @@
     .r3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
     button{background:var(--acc);border:none;font-weight:600;cursor:pointer}
     button:disabled{opacity:.45;cursor:not-allowed}
-    button.sec{background:transparent;border:1px solid var(--line)}
+    button.sec{background:#000000;border:1px solid var(--line)}
     .status{margin-top:8px;font-size:12px;color:var(--mut)}
-    canvas{width:100%;margin-top:12px;border-radius:10px;border:1px dashed var(--line);background:var(--inner);display:block}
+    canvas{width:100%;margin-top:12px;border-radius:10px;border:1px dashed var(--line);background:#000000;display:block}
     @media(max-width:480px){.r3{grid-template-columns:1fr}}
   </style>
 </head>
@@ -57,3 +57,170 @@
           <option value="-20">-20 deg</option>
           <option value="0">0 deg</option>
         </select>
+      </div>
+      <div>
+        <label for="color">Warna</label>
+        <input type="color" id="color" value="#ffffff">
+      </div>
+    </div>
+
+    <label for="opacity">Transparansi: <span id="opVal">24%</span></label>
+    <input type="range" id="opacity" min="0.1" max="0.6" step="0.02" value="0.24">
+
+    <button id="save" disabled>Simpan Hasil</button>
+    <button id="reset" type="button" class="sec">Reset</button>
+    <div class="status" id="status">Pilih foto KTP untuk memulai.</div>
+
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <script>
+    const WatermarkEngine = (() => {
+      let sourceImage = null, canvasEl = null, ctx = null;
+      const state = {
+        purpose: '', recipient: '', dateText: formatTodayId(),
+        opacity: 0.24, angleDeg: -28, color: '#ffffff',
+        fontSizeRatio: 28, format: 'image/png', quality: 0.92
+      };
+
+      function formatTodayId() {
+        return new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+      }
+      function init(canvasId) {
+        canvasEl = document.getElementById(canvasId);
+        ctx = canvasEl.getContext('2d');
+      }
+      function loadFile(file) {
+        return new Promise((resolve, reject) => {
+          if (!file) return reject(new Error('File kosong'));
+          const reader = new FileReader();
+          reader.onload = ev => {
+            const img = new Image();
+            img.onload = () => { sourceImage = img; render(); resolve({ w: img.naturalWidth, h: img.naturalHeight }); };
+            img.onerror = () => reject(new Error('Gagal decode gambar'));
+            img.src = ev.target.result;
+          };
+          reader.onerror = () => reject(new Error('Gagal membaca file'));
+          reader.readAsDataURL(file);
+        });
+      }
+      function setConfig(partial) { Object.assign(state, partial); render(); }
+      function resetConfig() {
+        state.purpose = ''; state.recipient = ''; state.dateText = formatTodayId();
+        state.opacity = 0.24; state.angleDeg = -28; state.color = '#ffffff';
+        state.fontSizeRatio = 28; state.format = 'image/png';
+        if (canvasEl && ctx) ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        sourceImage = null;
+      }
+      function buildText() {
+        return [state.purpose.trim(), state.recipient.trim(), state.dateText].filter(Boolean).join(' - ') || 'SALINAN TERBATAS';
+      }
+      function render() {
+        if (!sourceImage || !canvasEl || !ctx) return false;
+        const w = sourceImage.naturalWidth, h = sourceImage.naturalHeight;
+        canvasEl.width = w; canvasEl.height = h;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(sourceImage, 0, 0, w, h);
+
+        const text = buildText();
+        const fontSize = Math.max(16, Math.round(w / state.fontSizeRatio));
+        ctx.save();
+        ctx.globalAlpha = Number(state.opacity);
+        ctx.fillStyle = state.color;
+        ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.translate(w / 2, h / 2);
+        ctx.rotate((Number(state.angleDeg) * Math.PI) / 180);
+
+        const diag = Math.hypot(w, h);
+        const stepX = ctx.measureText(text).width + fontSize * 3;
+        const stepY = fontSize * 3.2;
+        let row = 0;
+        for (let y = -diag; y <= diag; y += stepY) {
+          const offset = (row % 2) * (stepX / 2);
+          for (let x = -diag; x <= diag; x += stepX) ctx.fillText(text, x + offset, y);
+          row++;
+        }
+        ctx.restore();
+        return true;
+      }
+      function downloadResult() {
+        return new Promise((resolve, reject) => {
+          if (!sourceImage || !canvasEl) return reject(new Error('Belum ada foto'));
+          canvasEl.toBlob(blob => {
+            if (!blob) return reject(new Error('Ekspor Blob gagal'));
+            const ext = state.format === 'image/jpeg' ? 'jpg' : 'png';
+            const filename = `ktp-stempel-${Date.now()}.${ext}`;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            resolve({ filename });
+          }, state.format, state.quality);
+        });
+      }
+      function hasImage() { return Boolean(sourceImage); }
+      return { init, loadFile, setConfig, resetConfig, render, downloadResult, hasImage };
+    })();
+
+    const $ = id => document.getElementById(id);
+    const tgl = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    $('tgl').textContent = tgl;
+    WatermarkEngine.init('canvas');
+
+    const sync = () => {
+      const op = +$('opacity').value;
+      $('opVal').textContent = Math.round(op * 100) + '%';
+      WatermarkEngine.setConfig({
+        purpose: $('purpose').value,
+        recipient: $('recipient').value,
+        format: $('format').value,
+        angleDeg: +$('angle').value,
+        color: $('color').value,
+        opacity: op
+      });
+    };
+
+    $('file').onchange = async e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      $('save').disabled = true;
+      $('status').textContent = 'Memuat foto lokal...';
+      try {
+        const meta = await WatermarkEngine.loadFile(f);
+        sync();
+        $('save').disabled = !WatermarkEngine.hasImage();
+        $('status').textContent = `Siap disimpan (${meta.w}x${meta.h} px).`;
+      } catch (err) {
+        $('status').textContent = 'Gagal: ' + err.message;
+      }
+    };
+
+    ['purpose', 'recipient', 'format', 'angle', 'color', 'opacity'].forEach(id => $(id).oninput = sync);
+
+    $('reset').onclick = () => {
+      $('file').value = '';
+      $('purpose').value = '';
+      $('recipient').value = '';
+      $('format').value = 'image/png';
+      $('angle').value = '-28';
+      $('color').value = '#ffffff';
+      $('opacity').value = '0.24';
+      $('opVal').textContent = '24%';
+      WatermarkEngine.resetConfig();
+      $('save').disabled = true;
+      $('status').textContent = 'Direset. Pilih foto KTP untuk memulai.';
+    };
+
+    $('save').onclick = async () => {
+      try {
+        const res = await WatermarkEngine.downloadResult();
+        $('status').textContent = 'Tersimpan: ' + res.filename;
+      } catch (err) {
+        $('status').textContent = 'Gagal simpan: ' + err.message;
+      }
+    };
+  </script>
+</body>
+</html>
