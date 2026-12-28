@@ -72,6 +72,17 @@
     <label for="opacity">Transparansi: <span id="opVal">24%</span></label>
     <input type="range" id="opacity" min="0.1" max="0.6" step="0.02" value="0.24">
 
+    <div class="r2">
+      <div>
+        <label for="density">Jumlah / Kerapatan: <span id="denVal">Sedang</span></label>
+        <input type="range" id="density" min="1" max="5" step="1" value="3">
+      </div>
+      <div>
+        <label for="gap">Jarak antar teks: <span id="gapVal">3.0x</span></label>
+        <input type="range" id="gap" min="1.2" max="6.0" step="0.2" value="3.0">
+      </div>
+    </div>
+
     <label class="chk" for="maskNik">
       <input type="checkbox" id="maskNik">
       <span>Tutup 5 angka NIK (geser kotak di kanvas atau atur posisi)</span>
@@ -116,7 +127,8 @@
       const state = {
         purpose: '', recipient: '', dateText: formatTodayId(),
         opacity: 0.24, angleDeg: -28, color: '#ffffff',
-        fontSizeRatio: 28, format: 'image/png', quality: 0.92,
+        fontSizeRatio: 28, density: 3, gap: 3.0,
+        format: 'image/png', quality: 0.92,
         maskNik: false, maskX: 0.38, maskY: 0.24, maskW: 0.16, maskStyle: 'solid'
       };
 
@@ -145,7 +157,7 @@
       function resetConfig() {
         state.purpose = ''; state.recipient = ''; state.dateText = formatTodayId();
         state.opacity = 0.24; state.angleDeg = -28; state.color = '#ffffff';
-        state.fontSizeRatio = 28; state.format = 'image/png';
+        state.fontSizeRatio = 28; state.density = 3; state.gap = 3.0; state.format = 'image/png';
         state.maskNik = false; state.maskX = 0.38; state.maskY = 0.24; state.maskW = 0.16; state.maskStyle = 'solid';
         if (canvasEl && ctx) ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
         sourceImage = null;
@@ -190,7 +202,8 @@
         drawNikMask(w, h);
 
         const text = buildText();
-        const fontSize = Math.max(16, Math.round(w / state.fontSizeRatio));
+        const densityRatio = state.fontSizeRatio + (state.density - 3) * 4;
+        const fontSize = Math.max(14, Math.round(w / densityRatio));
         ctx.save();
         ctx.globalAlpha = Number(state.opacity);
         ctx.fillStyle = state.color;
@@ -200,8 +213,9 @@
         ctx.rotate((Number(state.angleDeg) * Math.PI) / 180);
 
         const diag = Math.hypot(w, h);
-        const stepX = ctx.measureText(text).width + fontSize * 3;
-        const stepY = fontSize * 3.2;
+        const gapFactor = Number(state.gap);
+        const stepX = ctx.measureText(text).width + fontSize * gapFactor;
+        const stepY = fontSize * (gapFactor + 0.4);
         let row = 0;
         for (let y = -diag; y <= diag; y += stepY) {
           const offset = (row % 2) * (stepX / 2);
@@ -245,12 +259,18 @@
     $('tgl').textContent = tgl;
     WatermarkEngine.init('canvas');
 
+    const densityLabels = { 1: 'Sangat Jarang', 2: 'Jarang', 3: 'Sedang', 4: 'Rapat', 5: 'Sangat Rapat' };
+
     const sync = () => {
       const op = +$('opacity').value;
+      const den = +$('density').value;
+      const gap = +$('gap').value;
       const mx = +$('maskX').value;
       const my = +$('maskY').value;
       const mw = +$('maskW').value;
       $('opVal').textContent = Math.round(op * 100) + '%';
+      $('denVal').textContent = densityLabels[den] || 'Sedang';
+      $('gapVal').textContent = gap.toFixed(1) + 'x';
       $('maskXVal').textContent = mx + '%';
       $('maskYVal').textContent = my + '%';
       $('maskWVal').textContent = mw + '%';
@@ -263,6 +283,8 @@
         angleDeg: +$('angle').value,
         color: $('color').value,
         opacity: op,
+        density: den,
+        gap: gap,
         maskNik: $('maskNik').checked,
         maskX: mx / 100,
         maskY: my / 100,
@@ -286,10 +308,9 @@
       }
     };
 
-    ['purpose', 'recipient', 'format', 'angle', 'color', 'opacity', 'maskNik', 'maskX', 'maskY', 'maskW', 'maskStyle']
+    ['purpose', 'recipient', 'format', 'angle', 'color', 'opacity', 'density', 'gap', 'maskNik', 'maskX', 'maskY', 'maskW', 'maskStyle']
       .forEach(id => $(id).oninput = $(id).onchange = sync);
 
-    // Drag blok sensor langsung di kanvas
     let dragging = false;
     const canvas = $('canvas');
     const pointerPos = e => {
@@ -333,6 +354,8 @@
       $('angle').value = '-28';
       $('color').value = '#ffffff';
       $('opacity').value = '0.24';
+      $('density').value = '3';
+      $('gap').value = '3.0';
       $('maskNik').checked = false;
       $('maskX').value = '38';
       $('maskY').value = '24';
